@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="om">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Smart OCR Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <style>body { font-family: Arial, sans-serif; }</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-16">
+
+  <header class="bg-indigo-950 text-white p-4 flex justify-between items-center">
+    <h1 class="font-bold text-lg">🛡️ Smart OCR Admin</h1>
+    <button id="logoutBtn" type="button" class="hidden bg-slate-900 border border-indigo-400 px-3 py-2 rounded-lg text-xs">Ba’i</button>
+  </header>
+
+  <main class="max-w-2xl mx-auto p-4 space-y-4">
+
+    <section id="loginBox" class="bg-white rounded-2xl shadow p-5 space-y-3">
+      <h2 class="font-bold">Seeni</h2>
+      <input id="email" type="email" placeholder="Email" class="w-full border rounded-lg p-3" />
+      <input id="pass" type="password" placeholder="Password" class="w-full border rounded-lg p-3" />
+      <button id="loginBtn" type="button" class="w-full bg-indigo-700 text-white p-3 rounded-lg font-bold">Seeni</button>
+      <p id="loginMsg" class="text-sm text-rose-600 font-semibold"></p>
+    </section>
+
+    <div id="dash" class="hidden space-y-4">
+      <section class="bg-white rounded-2xl shadow p-5 space-y-2">
+        <h2 class="font-bold">Telebirr</h2>
+        <input id="setPhone" placeholder="Phone" class="w-full border rounded-lg p-2 text-sm" />
+        <input id="setOwner" placeholder="Receiver" class="w-full border rounded-lg p-2 text-sm" />
+        <button id="saveSettingsBtn" type="button" class="bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">Olkaa’i</button>
+      </section>
+
+      <section class="bg-white rounded-2xl shadow p-5 space-y-2">
+        <h2 class="font-bold">Plans <span class="text-xs font-normal text-slate-500">(maqaa, credit, ETB, active)</span></h2>
+        <div id="planList" class="space-y-1"></div>
+      </section>
+
+      <section class="bg-white rounded-2xl shadow p-5 space-y-2">
+        <h2 class="font-bold">Credit kenni / hir’isi <span class="text-xs font-normal text-slate-500">(hir’isuuf − galchi)</span></h2>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="grantEmail" placeholder="Koodii ykn email" class="col-span-2 border rounded-lg p-2 text-sm" />
+          <input id="grantAmount" type="number" placeholder="10" class="border rounded-lg p-2 text-sm" />
+        </div>
+        <button id="grantBtn" type="button" class="bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">Raawwadhu</button>
+      </section>
+
+      <section class="bg-white rounded-2xl shadow p-5 space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold">Transactions: <span id="txCount">0</span></h2>
+          <button id="refreshBtn" type="button" class="bg-slate-200 px-3 py-2 rounded-lg text-xs font-bold">🔄</button>
+        </div>
+        <div id="txList" class="space-y-3"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+
+    // Same values as in index.html (Supabase > Project Settings > API)
+    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const $ = id => document.getElementById(id);
+    let settings = { telebirr_phone: '', telebirr_owner: '' };
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    async function call(fn, args) {
+      const { error } = await sb.rpc(fn, args);
+      if (error) { alert(error.message); return false; }
+      return true;
+    }
+
+    // ---- Login ----
+    $('loginBtn').onclick = async () => {
+      const email = $('email').value.trim(), password = $('pass').value;
+      if (!email || !password) { $('loginMsg').textContent = 'Email fi password galchi.'; return; }
+      $('loginMsg').textContent = '';
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) $('loginMsg').textContent = error.message;
+      else $('pass').value = '';
+    };
+    $('logoutBtn').onclick = () => sb.auth.signOut();
+
+    async function route(session) {
+      const user = session?.user;
+      let admin = false;
+      if (user && !user.is_anonymous) {
+        const { data } = await sb.rpc('is_admin');
+        admin = data === true;
+        if (!admin) {
+          $('loginMsg').textContent = 'Account kun admin miti.';
+          await sb.auth.signOut();
+          return;
+        }
+      }
+      $('loginBox').classList.toggle('hidden', admin);
+      $('dash').classList.toggle('hidden', !admin);
+      $('logoutBtn').classList.toggle('hidden', !admin);
+      if (admin) await render();
+    }
+
+    // ---- Dashboard ----
+    async function render() {
+      const { data } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+      if (data) settings = data;
+      $('setPhone').value = settings.telebirr_phone;
+      $('setOwner').value = settings.telebirr_owner;
+      await renderPlans();
+      await renderTransactions();
+    }
+
+    $('saveSettingsBtn').onclick = async () => {
+      if (await call('admin_save_settings', { p_phone: $('setPhone').value.trim(), p_owner: $('setOwner').value.trim() })) alert('✔');
+    };
+
+    $('grantBtn').onclick = async () => {
+      if (await call('admin_grant', { p_email: $('grantEmail').value, p_credits: Number($('grantAmount').value) })) {
+        $('grantAmount').value = '';
+        alert('✔');
+      }
+    };
+
+    async function renderPlans() {
+      const { data } = await sb.from('plans').select('*').order('sort');
+      const box = $('planList');
+      box.innerHTML = '';
+      (data || []).concat([{ id: null, name: '', credits: 10, price_etb: 50, active: true }]).forEach(pl => {
+        const row = el('div', 'grid grid-cols-5 gap-1 items-center text-xs');
+        const field = (v, type) => {
+          const i = el('input', 'border rounded p-1 w-full');
+          i.type = type; i.value = v;
+          return i;
+        };
+        const name = field(pl.name, 'text'), cr = field(pl.credits, 'number'), pr = field(pl.price_etb, 'number');
+        const act = el('input');
+        act.type = 'checkbox'; act.checked = pl.active;
+        const save = el('button', 'bg-indigo-700 text-white rounded p-1', pl.id ? '💾' : '➕');
+        save.type = 'button';
+        save.onclick = async () => {
+          if (await call('admin_save_plan', {
+            p_id: pl.id, p_name: name.value.trim(), p_credits: Number(cr.value),
+            p_price: Number(pr.value), p_active: act.checked
+          })) renderPlans();
+        };
+        row.append(name, cr, pr, act, save);
+        box.appendChild(row);
+      });
+    }
+
+    async function renderTransactions() {
+      const { data, error } = await sb.rpc('admin_transactions');
+      const list = data || [];
+      $('txCount').textContent = list.length;
+      const box = $('txList');
+      box.innerHTML = '';
+      if (error || !list.length) {
+        box.textContent = error ? error.message : 'Kaffaltiin hin jiru.';
+        return;
+      }
+      list.forEach(t => {
+        const card = el('div', 'border rounded-xl p-4 bg-slate-50 space-y-2');
+        const head = el('div');
+        head.append(
+          el('strong', '', t.tx_ref),
+          el('span', 'text-xs ml-2 font-semibold', t.status)
+        );
+        const granted = t.credits_granted != null ? ` → ${t.credits_granted}` : '';
+        head.append(el('p', 'text-xs text-slate-600 mt-1',
+          `${t.email} • ${t.credits_requested}${granted} Credits • ${t.price_etb} ETB • ${new Date(t.created_at).toLocaleString()}`));
+        card.appendChild(head);
+        if (t.status === 'pending') {
+          const row = el('div', 'flex gap-2');
+          const ok = el('button', 'bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold', '✅ Mirkaneessi');
+          ok.type = 'button';
+          ok.onclick = async () => {
+            const n = prompt('Credit hanga kennamu:', t.credits_requested);
+            if (n === null) return;
+            if (await call('approve_tx', { p_id: t.id, p_credits: Number(n) })) renderTransactions();
+          };
+          const no = el('button', 'bg-rose-600 text-white px-3 py-2 rounded-lg text-xs font-bold', '❌ Didi');
+          no.type = 'button';
+          no.onclick = async () => { if (await call('reject_tx', { p_id: t.id })) renderTransactions(); };
+          row.append(ok, no);
+          card.appendChild(row);
+        }
+        box.appendChild(card);
+      });
+    }
+    $('refreshBtn').onclick = renderTransactions;
+
+    sb.auth.onAuthStateChange((_e, s) => setTimeout(() => route(s), 0));
+  </script>
+</body>
+</html>
