@@ -35,7 +35,7 @@
       </div>
       <div class="flex flex-wrap gap-2 items-center">
         <div class="bg-amber-400/20 text-amber-200 px-3 py-2 rounded-lg text-xs font-bold">
-          Credits: <span id="creditCount">3</span>
+          Package: <span id="creditCount">3</span>
         </div>
         <select id="uiLangSelect" class="bg-indigo-950 border border-indigo-400 p-2 rounded-lg text-xs">
           <option value="om">Afaan Oromoo</option>
@@ -98,7 +98,7 @@
         <div class="overflow-hidden rounded-xl bg-slate-900">
           <img id="previewImg" class="block max-w-full" alt="Preview" />
         </div>
-        <button id="scanBtn" type="button" class="w-full bg-amber-600 text-white font-bold p-4 rounded-xl shadow">🔍 Dubbisi (1 Credit)</button>
+        <button id="scanBtn" type="button" class="w-full bg-amber-600 text-white font-bold p-4 rounded-xl shadow">🔍 Dubbisi (1 Package)</button>
       </div>
 
       <div id="progressBox" class="hidden space-y-2">
@@ -189,23 +189,23 @@
 
     const translations = {
       om: {
-        subtitle: 'Kaameeraa, Suuraa, PDF → Word', scan: 'Dubbisi (1 Credit)', speak: 'Dhaggeeffadhu', stop: 'Dhaabi',
+        subtitle: 'Kaameeraa, Suuraa, PDF → Word', scan: 'Dubbisi (1 Package)', speak: 'Dhaggeeffadhu', stop: 'Dhaabi',
         working: 'Hojjechaa jira...', copied: 'Garagalfame!', noText: 'Barreeffama hin jiru.',
-        insufficient: 'Credit gahaan hin jiru.', noTransactions: 'Kaffaltiin hin jiru.',
+        insufficient: 'Package gahaan hin jiru.', noTransactions: 'Kaffaltiin hin jiru.',
         approved: 'Mirkanaa’e', rejected: 'Didame', pending: 'Eegaa jira',
         readError: 'Dubbisuun hin milkoofne.', ttsUnsupported: 'Browser-ri kun dubbisa sagalee hin deeggaru.'
       },
       am: {
-        subtitle: 'ካሜራ፣ ምስል፣ PDF → Word', scan: 'ጽሑፍ ያውጡ (1 Credit)', speak: 'ያድምጡ', stop: 'አቁም',
+        subtitle: 'ካሜራ፣ ምስል፣ PDF → Word', scan: 'ጽሑፍ ያውጡ (1 Package)', speak: 'ያድምጡ', stop: 'አቁም',
         working: 'በመስራት ላይ...', copied: 'ተቀድቷል!', noText: 'ጽሑፍ የለም።',
-        insufficient: 'በቂ Credit የለም።', noTransactions: 'ክፍያ የለም።',
+        insufficient: 'በቂ Package የለም።', noTransactions: 'ክፍያ የለም።',
         approved: 'ጸድቋል', rejected: 'ውድቅ ሆኗል', pending: 'በመጠባበቅ ላይ',
         readError: 'ጽሑፍ ማውጣት አልተሳካም።', ttsUnsupported: 'ይህ አሳሽ የድምጽ ንባብ አይደግፍም።'
       },
       en: {
-        subtitle: 'Camera, Image, PDF → Word', scan: 'Extract Text (1 Credit)', speak: 'Read Aloud', stop: 'Stop',
+        subtitle: 'Camera, Image, PDF → Word', scan: 'Extract Text (1 Package)', speak: 'Read Aloud', stop: 'Stop',
         working: 'Processing...', copied: 'Copied!', noText: 'No text available.',
-        insufficient: 'Not enough credits.', noTransactions: 'No payments submitted.',
+        insufficient: 'Not enough package.', noTransactions: 'No payments submitted.',
         approved: 'Approved', rejected: 'Rejected', pending: 'Pending',
         readError: 'Text extraction failed.', ttsUnsupported: 'Speech synthesis is not supported.'
       }
