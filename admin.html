@@ -28,19 +28,21 @@
 
     <div id="dash" class="hidden space-y-4">
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Telebirr</h2>
+        <h2 class="font-bold">Telebirr fi Package bilisaa</h2>
         <input id="setPhone" placeholder="Phone" class="w-full border rounded-lg p-2 text-sm" />
         <input id="setOwner" placeholder="Receiver" class="w-full border rounded-lg p-2 text-sm" />
+        <label class="block text-xs text-slate-600">Package bilisaa maamilaa haaraaf (0 = hin kennamu)</label>
+        <input id="setFree" type="number" min="0" placeholder="3" class="w-full border rounded-lg p-2 text-sm" />
         <button id="saveSettingsBtn" type="button" class="bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">Olkaa’i</button>
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Plans <span class="text-xs font-normal text-slate-500">(maqaa, credit, ETB, active)</span></h2>
+        <h2 class="font-bold">Plans <span class="text-xs font-normal text-slate-500">(maqaa, package, ETB, active)</span></h2>
         <div id="planList" class="space-y-1"></div>
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Credit kenni / hir’isi <span class="text-xs font-normal text-slate-500">(hir’isuuf − galchi)</span></h2>
+        <h2 class="font-bold">Package kenni / hir’isi <span class="text-xs font-normal text-slate-500">(hir’isuuf − galchi)</span></h2>
         <div class="grid grid-cols-3 gap-2">
           <input id="grantEmail" placeholder="Koodii ykn email" class="col-span-2 border rounded-lg p-2 text-sm" />
           <input id="grantAmount" type="number" placeholder="10" class="border rounded-lg p-2 text-sm" />
@@ -117,12 +119,13 @@
       if (data) settings = data;
       $('setPhone').value = settings.telebirr_phone;
       $('setOwner').value = settings.telebirr_owner;
+      $('setFree').value = settings.free_credits ?? 3;
       await renderPlans();
       await renderTransactions();
     }
 
     $('saveSettingsBtn').onclick = async () => {
-      if (await call('admin_save_settings', { p_phone: $('setPhone').value.trim(), p_owner: $('setOwner').value.trim() })) alert('✔');
+      if (await call('admin_save_settings', { p_phone: $('setPhone').value.trim(), p_owner: $('setOwner').value.trim(), p_free: Number($('setFree').value) })) alert('✔');
     };
 
     $('grantBtn').onclick = async () => {
@@ -178,14 +181,14 @@
         );
         const granted = t.credits_granted != null ? ` → ${t.credits_granted}` : '';
         head.append(el('p', 'text-xs text-slate-600 mt-1',
-          `${t.email} • ${t.credits_requested}${granted} Credits • ${t.price_etb} ETB • ${new Date(t.created_at).toLocaleString()}`));
+          `${t.email} • ${t.credits_requested}${granted} Package • ${t.price_etb} ETB • ${new Date(t.created_at).toLocaleString()}`));
         card.appendChild(head);
         if (t.status === 'pending') {
           const row = el('div', 'flex gap-2');
           const ok = el('button', 'bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold', '✅ Mirkaneessi');
           ok.type = 'button';
           ok.onclick = async () => {
-            const n = prompt('Credit hanga kennamu:', t.credits_requested);
+            const n = prompt('Package hanga kennamu:', t.credits_requested);
             if (n === null) return;
             if (await call('approve_tx', { p_id: t.id, p_credits: Number(n) })) renderTransactions();
           };
