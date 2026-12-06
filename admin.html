@@ -37,17 +37,8 @@
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Plans <span class="text-xs font-normal text-slate-500">(maqaa, package, ETB, active)</span></h2>
+        <h2 class="font-bold">Package garaagaraa <span class="text-xs font-normal text-slate-500">(maqaa, hamma, gatii ETB, active)</span></h2>
         <div id="planList" class="space-y-1"></div>
-      </section>
-
-      <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Package kenni / hir’isi <span class="text-xs font-normal text-slate-500">(hir’isuuf − galchi)</span></h2>
-        <div class="grid grid-cols-3 gap-2">
-          <input id="grantEmail" placeholder="Koodii ykn email" class="col-span-2 border rounded-lg p-2 text-sm" />
-          <input id="grantAmount" type="number" placeholder="10" class="border rounded-lg p-2 text-sm" />
-        </div>
-        <button id="grantBtn" type="button" class="bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">Raawwadhu</button>
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-3">
@@ -128,14 +119,7 @@
       if (await call('admin_save_settings', { p_phone: $('setPhone').value.trim(), p_owner: $('setOwner').value.trim(), p_free: Number($('setFree').value) })) alert('✔');
     };
 
-    $('grantBtn').onclick = async () => {
-      if (await call('admin_grant', { p_email: $('grantEmail').value, p_credits: Number($('grantAmount').value) })) {
-        $('grantAmount').value = '';
-        alert('✔');
-      }
-    };
-
-    async function renderPlans() {
+        async function renderPlans() {
       const { data } = await sb.from('plans').select('*').order('sort');
       const box = $('planList');
       box.innerHTML = '';
