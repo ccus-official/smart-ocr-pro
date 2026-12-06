@@ -137,7 +137,6 @@
       <div class="bg-lime-50 border p-4 rounded-xl text-sm space-y-2">
         <p>Telebirr Number: <strong id="telebirrPhone">09XXXXXXXX</strong></p>
         <p>Receiver: <strong id="telebirrOwner">Smart OCR Service</strong></p>
-        <p>Koodii kee: <strong id="myCode">-</strong></p>
         <p>Amount: <strong id="selectedAmountText">100 ETB</strong></p>
       </div>
       <div id="planList" class="space-y-2"></div>
@@ -315,7 +314,6 @@
         if (error) alert('Seenuun hin milkoofne: ' + error.message);
         return;
       }
-      $('myCode').textContent = user.id.slice(0, 8).toUpperCase();
       await Promise.all([loadPublic(), refreshCredits()]);
     }
     function initAuth() {
