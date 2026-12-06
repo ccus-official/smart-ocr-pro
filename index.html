@@ -35,7 +35,7 @@
       </div>
       <div class="flex flex-wrap gap-2 items-center">
         <div class="bg-amber-400/20 text-amber-200 px-3 py-2 rounded-lg text-xs font-bold">
-          Package: <span id="creditCount">3</span>
+          Package: <span id="creditCount">0</span>
         </div>
         <select id="uiLangSelect" class="bg-indigo-950 border border-indigo-400 p-2 rounded-lg text-xs">
           <option value="om">Afaan Oromoo</option>
@@ -241,7 +241,10 @@
     }
     async function refreshCredits() {
       const { data } = await sb.from('profiles').select('credits').maybeSingle();
-      if (data) showCredits(data.credits);
+      if (data) return showCredits(data.credits);
+      // No profile yet (e.g. account created before setup): create it on the server
+      const r = await sb.rpc('ensure_profile');
+      if (!r.error) showCredits(r.data);
     }
     function openPay() { $('payModal').classList.remove('hidden'); }
     function requireCredits(amount = 1) {
