@@ -279,6 +279,12 @@
       $('telebirrOwner').textContent = settings.telebirr_owner;
       const box = $('planList');
       box.innerHTML = '';
+      if (!plans.length) {
+        const note = document.createElement('p');
+        note.className = 'text-sm text-rose-600 font-semibold';
+        note.textContent = p.error ? p.error.message : 'Package hin jiru. Admin duraan kaa’uu qaba.';
+        box.appendChild(note);
+      }
       plans.forEach((pl, i) => {
         const label = document.createElement('label');
         label.className = 'block border p-3 rounded-lg cursor-pointer';
