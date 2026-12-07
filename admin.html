@@ -79,7 +79,10 @@
 
     const SUPABASE_URL = 'https://omyffnveurcipthopbsl.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9teWZmbnZldXJjaXB0aG9wYnNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzk2NjYsImV4cCI6MjExMTk1NTY2Nn0.qWgK9P-3tbfI8j95sCsqpSbad9aoFGbWSZ49daWnvhs';
-    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      // Never reuse a cached answer from the browser
+      global: { fetch: (url, opts) => fetch(url, { ...opts, cache: 'no-store' }) }
+    });
 
     const $ = id => document.getElementById(id);
     let settings = { telebirr_phone: '', telebirr_owner: '', free_credits: 3 };
@@ -152,7 +155,9 @@
       if (!(await call('admin_save_settings', { p_phone: phone, p_owner: owner, p_free: free }))) return;
       await loadSettings(); // read back from the server to prove it was saved
       const saved = settings.telebirr_phone === phone && settings.telebirr_owner === owner && settings.free_credits === free;
-      status(saved ? '✔ ' + label + ' olkaa’ameera.' : '✖ Olkaa’amuu hin dandeenye. fix2.sql Run godhee?', saved);
+      status(saved ? '✔ ' + label + ' olkaa’ameera.' :
+        '✖ Olkaa’amuu hin mirkanoofne. Server irratti: ' + settings.telebirr_phone + ' | ' +
+        settings.telebirr_owner + ' | ' + settings.free_credits, saved);
     }
     $('saveTelebirrBtn').onclick = () => saveSettings('Telebirr');
     $('saveFreeBtn').onclick = () => saveSettings('Package bilisaa');
