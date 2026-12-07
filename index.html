@@ -240,11 +240,9 @@
       creditCount.textContent = credits;
     }
     async function refreshCredits() {
-      const { data } = await sb.from('profiles').select('credits').maybeSingle();
-      if (data) return showCredits(data.credits);
-      // No profile yet (e.g. account created before setup): create it on the server
-      const r = await sb.rpc('ensure_profile');
-      if (!r.error) showCredits(r.data);
+      // Server returns paid package + today's free package
+      const { data, error } = await sb.rpc('my_balance');
+      if (!error) showCredits(data);
     }
     function openPay() { $('payModal').classList.remove('hidden'); }
     function requireCredits(amount = 1) {
