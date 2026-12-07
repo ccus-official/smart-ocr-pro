@@ -48,7 +48,7 @@
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-3">
         <h2 class="font-bold">Package garaagaraa (kan bitamu)</h2>
-        <p class="text-xs text-slate-600">“Mul’isi” ✔ yoo ta’e maamilli ni argata. ✔ baasuun dhoksuu dha. Jijjiiree 💾 tuqi.</p>
+        <p class="text-xs text-slate-600">Package tokko tokkoon ✏️ Edit (jijjiiruuf) fi 🗑️ Delete (haquuf) qaba. “Mul’isi” ✔ baasuun maamilaa irraa dhoksa.</p>
         <div id="planList" class="space-y-3"></div>
 
         <div class="border-2 border-dashed border-indigo-300 rounded-xl p-3 space-y-2">
@@ -189,13 +189,32 @@
       if (error) { status('✖ ' + error.message, false); return; }
       if (!data.length) box.appendChild(el('p', 'text-sm text-slate-500', 'Package hin jiru. Gadi aanee dabali.'));
       data.forEach(pl => {
-        const card = el('div', 'border rounded-xl p-3 space-y-2 ' + (pl.active ? 'bg-slate-50' : 'bg-slate-200 opacity-70'));
+        const card = el('div', 'border rounded-xl p-3 space-y-2 ' + (pl.active ? 'bg-slate-50' : 'bg-slate-200'));
+
+        // View mode
+        const view = el('div', 'space-y-2');
+        const top = el('div', 'flex justify-between items-center');
+        top.append(el('strong', '', pl.name),
+          el('span', 'text-xs font-semibold ' + (pl.active ? 'text-emerald-700' : 'text-slate-600'),
+             pl.active ? 'Mul’ata' : 'Dhoksameera'));
+        const info = el('p', 'text-sm text-slate-600', `${pl.credits} Package • ${pl.price_etb} ETB`);
+        const actions = el('div', 'flex gap-2');
+        const editBtn = el('button', 'bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold', '✏️ Edit');
+        const delBtn = el('button', 'bg-rose-600 text-white px-3 py-2 rounded-lg text-xs font-bold', '🗑️ Delete');
+        editBtn.type = delBtn.type = 'button';
+        actions.append(editBtn, delBtn);
+        view.append(top, info, actions);
+
+        // Edit mode
+        const form = el('div', 'hidden space-y-2');
         const name = el('input', 'w-full border rounded-lg p-2 text-sm'); name.value = pl.name;
         const grid = el('div', 'grid grid-cols-3 gap-2 items-end');
         const mk = (label, value) => {
-          const w = el('div'); w.appendChild(el('label', 'block text-xs text-slate-600', label));
+          const w = el('div');
+          w.appendChild(el('label', 'block text-xs text-slate-600', label));
           const i = el('input', 'w-full border rounded-lg p-2 text-sm'); i.type = 'number'; i.value = value;
-          w.appendChild(i); return [w, i];
+          w.appendChild(i);
+          return [w, i];
         };
         const [w1, cr] = mk('Hamma', pl.credits);
         const [w2, pr] = mk('ETB', pl.price_etb);
@@ -203,10 +222,22 @@
         const act = el('input'); act.type = 'checkbox'; act.checked = pl.active;
         w3.append(act, document.createTextNode(' Mul’isi'));
         grid.append(w1, w2, w3);
-        const save = el('button', 'bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold', '💾 Olkaa’i');
-        save.type = 'button';
-        save.onclick = () => savePlan({ id: pl.id, name: name.value, credits: Number(cr.value), price: Number(pr.value), active: act.checked });
-        card.append(name, grid, save);
+        const row = el('div', 'flex gap-2');
+        const saveBtn = el('button', 'bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold', '💾 Olkaa’i');
+        const cancelBtn = el('button', 'bg-slate-300 px-4 py-2 rounded-lg text-sm font-bold', '✖ Dhiisi');
+        saveBtn.type = cancelBtn.type = 'button';
+        row.append(saveBtn, cancelBtn);
+        form.append(name, grid, row);
+
+        editBtn.onclick = () => { view.classList.add('hidden'); form.classList.remove('hidden'); };
+        cancelBtn.onclick = () => renderPlans();
+        saveBtn.onclick = () => savePlan({ id: pl.id, name: name.value, credits: Number(cr.value), price: Number(pr.value), active: act.checked });
+        delBtn.onclick = async () => {
+          if (!confirm(`“${pl.name}” haquu barbaaddaa?`)) return;
+          if (await call('admin_delete_plan', { p_id: pl.id })) { await renderPlans(); status('✔ Package haqameera: ' + pl.name); }
+        };
+
+        card.append(view, form);
         box.appendChild(card);
       });
     }
