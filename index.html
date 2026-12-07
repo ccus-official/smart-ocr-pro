@@ -128,20 +128,32 @@
   </main>
 
   <div id="payModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl p-5 max-w-md w-full space-y-4">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
       <div class="flex justify-between items-center">
-        <h2 class="font-bold text-lg">Telebirr Payment</h2>
+        <h2 id="payTitle" class="font-bold text-lg">Package filadhu</h2>
         <button id="closePayBtn" type="button" class="text-xl font-bold px-2">✕</button>
       </div>
       <p id="payNote" class="hidden bg-rose-50 text-rose-700 text-sm font-semibold p-3 rounded-lg"></p>
-      <div class="bg-lime-50 border p-4 rounded-xl text-sm space-y-2">
-        <p>Telebirr Number: <strong id="telebirrPhone">09XXXXXXXX</strong></p>
-        <p>Receiver: <strong id="telebirrOwner">Smart OCR Service</strong></p>
-        <p>Amount: <strong id="selectedAmountText">100 ETB</strong></p>
+
+      <!-- Step 1: choose a package -->
+      <div id="stepPick" class="space-y-2">
+        <div id="planList" class="space-y-2"></div>
       </div>
-      <div id="planList" class="space-y-2"></div>
-      <input id="txRefInput" placeholder="Transaction Reference" class="w-full border rounded-lg p-3" />
-      <button id="submitTxBtn" type="button" class="w-full bg-lime-500 p-3 rounded-xl font-bold">Kaffaltii Ergi</button>
+
+      <!-- Step 2: pay with Telebirr, then enter the transaction reference -->
+      <div id="stepPay" class="hidden space-y-4">
+        <div class="bg-indigo-50 border p-3 rounded-xl text-sm">Package filatte: <strong id="chosenPlan"></strong></div>
+        <div class="bg-lime-50 border p-4 rounded-xl text-sm space-y-2">
+          <p class="font-semibold">1. Telebirr irratti Birr ergi:</p>
+          <p>Telebirr Number: <strong id="telebirrPhone"></strong></p>
+          <p>Receiver: <strong id="telebirrOwner"></strong></p>
+          <p>Amount: <strong id="selectedAmountText">-</strong></p>
+        </div>
+        <p class="text-sm font-semibold">2. Kaffaltii booda Transaction Reference galchi:</p>
+        <input id="txRefInput" placeholder="Transaction Reference" class="w-full border rounded-lg p-3" />
+        <button id="submitTxBtn" type="button" class="w-full bg-lime-500 p-3 rounded-xl font-bold">Kaffaltii Ergi</button>
+        <button id="backPlansBtn" type="button" class="w-full bg-slate-200 p-3 rounded-xl font-bold">← Package biraa filadhu</button>
+      </div>
     </div>
   </div>
 
@@ -247,7 +259,11 @@
       const { data, error } = await sb.rpc('my_balance');
       if (!error) showCredits(data);
     }
-    function openPay() { $('payModal').classList.remove('hidden'); }
+    function openPay() {
+      showStep('pick');
+      $('payModal').classList.remove('hidden');
+      loadPublic(); // always show the newest packages
+    }
     function requireCredits(amount = 1) {
       if (credits < amount) {
         $('payNote').textContent = lang().insufficient;
@@ -266,15 +282,27 @@
     }
     $('closePayBtn').onclick = () => $('payModal').classList.add('hidden');
 
-    function updatePrice() {
-      const sel = document.querySelector('input[name="plan"]:checked');
-      const pl = plans.find(x => String(x.id) === sel?.value);
-      $('selectedAmountText').textContent = pl ? pl.price_etb + ' ETB' : '-';
+    let chosenPlan = null;
+
+    function showStep(step) {
+      $('stepPick').classList.toggle('hidden', step !== 'pick');
+      $('stepPay').classList.toggle('hidden', step !== 'pay');
+      $('payTitle').textContent = step === 'pick' ? 'Package filadhu' : 'Telebirr kaffaltii';
     }
+
+    function selectPlan(pl) {
+      chosenPlan = pl;
+      $('chosenPlan').textContent = `${pl.name} — ${pl.credits} Package`;
+      $('selectedAmountText').textContent = pl.price_etb + ' ETB';
+      $('txRefInput').value = '';
+      $('payNote').classList.add('hidden');
+      showStep('pay');
+    }
+    $('backPlansBtn').onclick = () => showStep('pick');
 
     async function loadPublic() {
       const [p, st] = await Promise.all([
-        sb.from('plans').select('*').eq('active', true).order('sort'),
+        sb.from('plans').select('*').eq('active', true).order('sort').order('id'),
         sb.from('settings').select('*').eq('id', 1).maybeSingle()
       ]);
       plans = p.data || [];
@@ -289,24 +317,32 @@
         note.textContent = p.error ? p.error.message : 'Package hin jiru. Admin duraan kaa’uu qaba.';
         box.appendChild(note);
       }
-      plans.forEach((pl, i) => {
-        const label = document.createElement('label');
-        label.className = 'block border p-3 rounded-lg cursor-pointer';
-        const input = document.createElement('input');
-        input.type = 'radio'; input.name = 'plan'; input.value = pl.id; input.checked = i === 0;
-        input.addEventListener('change', updatePrice);
-        label.append(input, ` ${pl.name}: ${pl.credits} Scans — ${pl.price_etb} ETB`);
-        box.appendChild(label);
+      plans.forEach(pl => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'w-full text-left border-2 border-indigo-200 rounded-xl p-4 flex justify-between items-center gap-3';
+        const left = document.createElement('div');
+        const n = document.createElement('div');
+        n.className = 'font-bold';
+        n.textContent = pl.name;
+        const c = document.createElement('div');
+        c.className = 'text-sm text-slate-600';
+        c.textContent = `${pl.credits} Package`;
+        left.append(n, c);
+        const price = document.createElement('div');
+        price.className = 'font-bold text-indigo-700';
+        price.textContent = `${pl.price_etb} ETB`;
+        b.append(left, price);
+        b.onclick = () => selectPlan(pl);
+        box.appendChild(b);
       });
-      updatePrice();
     }
 
     $('submitTxBtn').onclick = async () => {
+      if (!chosenPlan) return showStep('pick');
       const txRef = $('txRefInput').value.trim().toUpperCase();
-      const sel = document.querySelector('input[name="plan"]:checked');
-      if (!sel) return alert('Plan filadhu.');
       if (txRef.length < 6) return alert('Transaction Reference sirrii galchi.');
-      const { error } = await sb.rpc('submit_tx', { p_plan: Number(sel.value), p_ref: txRef });
+      const { error } = await sb.rpc('submit_tx', { p_plan: chosenPlan.id, p_ref: txRef });
       if (error) return alert(error.code === '23505' ? 'Transaction kun duraan galmaa’eera.' : error.message);
       $('txRefInput').value = '';
       $('payModal').classList.add('hidden');
