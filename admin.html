@@ -15,6 +15,7 @@
     <h1 class="font-bold text-lg">🛡️ Smart OCR Admin</h1>
     <button id="logoutBtn" type="button" class="hidden bg-slate-900 border border-indigo-400 px-3 py-2 rounded-lg text-xs">Ba’i</button>
   </header>
+  <div id="status" class="hidden"></div>
 
   <main class="max-w-2xl mx-auto p-4 space-y-4">
 
@@ -27,23 +28,45 @@
     </section>
 
     <div id="dash" class="hidden space-y-4">
+
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Telebirr fi Package bilisaa</h2>
-        <input id="setPhone" placeholder="Phone" class="w-full border rounded-lg p-2 text-sm" />
-        <input id="setOwner" placeholder="Receiver" class="w-full border rounded-lg p-2 text-sm" />
-        <label class="block text-xs text-slate-600">Package bilisaa maamilaa haaraaf (0 = hin kennamu)</label>
-        <input id="setFree" type="number" min="0" placeholder="3" class="w-full border rounded-lg p-2 text-sm" />
-        <button id="saveSettingsBtn" type="button" class="bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">Olkaa’i</button>
+        <h2 class="font-bold">Telebirr</h2>
+        <label class="block text-xs text-slate-600">Lakkoofsa Telebirr</label>
+        <input id="setPhone" placeholder="09..." class="w-full border rounded-lg p-3 text-sm" />
+        <label class="block text-xs text-slate-600">Maqaa fudhataa (Receiver)</label>
+        <input id="setOwner" placeholder="Maqaa" class="w-full border rounded-lg p-3 text-sm" />
+        <button id="saveTelebirrBtn" type="button" class="bg-indigo-700 text-white px-4 py-3 rounded-lg text-sm font-bold">💾 Olkaa’i</button>
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-2">
-        <h2 class="font-bold">Package garaagaraa <span class="text-xs font-normal text-slate-500">(maqaa, hamma, gatii ETB, active)</span></h2>
-        <div id="planList" class="space-y-1"></div>
+        <h2 class="font-bold">Package bilisaa</h2>
+        <p class="text-xs text-slate-600">Nama hundaaf wal-fakkaata, guyyaa guyyaan haaraa kennama (sa’aatii 12:00 galgala Itoophiyaa). Tokko tokko guyyaa sana hin fayyadamne ni dhumata. 0 yoo ta’e hin kennamu.</p>
+        <label class="block text-xs text-slate-600">Hanga guyyaa guyyaan kennamu</label>
+        <input id="setFree" type="number" min="0" placeholder="3" class="w-full border rounded-lg p-3 text-sm" />
+        <button id="saveFreeBtn" type="button" class="bg-indigo-700 text-white px-4 py-3 rounded-lg text-sm font-bold">💾 Olkaa’i</button>
+      </section>
+
+      <section class="bg-white rounded-2xl shadow p-5 space-y-3">
+        <h2 class="font-bold">Package garaagaraa (kan bitamu)</h2>
+        <p class="text-xs text-slate-600">“Mul’isi” ✔ yoo ta’e maamilli ni argata. ✔ baasuun dhoksuu dha. Jijjiiree 💾 tuqi.</p>
+        <div id="planList" class="space-y-3"></div>
+
+        <div class="border-2 border-dashed border-indigo-300 rounded-xl p-3 space-y-2">
+          <h3 class="font-bold text-sm">➕ Package haaraa</h3>
+          <input id="newName" placeholder="Maqaa (fkn Xiqqaa)" class="w-full border rounded-lg p-2 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs text-slate-600">Hamma (package)</label>
+              <input id="newCredits" type="number" min="1" placeholder="25" class="w-full border rounded-lg p-2 text-sm" /></div>
+            <div><label class="block text-xs text-slate-600">Gatii (ETB)</label>
+              <input id="newPrice" type="number" min="0" placeholder="100" class="w-full border rounded-lg p-2 text-sm" /></div>
+          </div>
+          <button id="addPlanBtn" type="button" class="bg-emerald-600 text-white px-4 py-3 rounded-lg text-sm font-bold">➕ Dabali</button>
+        </div>
       </section>
 
       <section class="bg-white rounded-2xl shadow p-5 space-y-3">
         <div class="flex justify-between items-center">
-          <h2 class="font-bold">Transactions: <span id="txCount">0</span></h2>
+          <h2 class="font-bold">Kaffaltii: <span id="txCount">0</span></h2>
           <button id="refreshBtn" type="button" class="bg-slate-200 px-3 py-2 rounded-lg text-xs font-bold">🔄</button>
         </div>
         <div id="txList" class="space-y-3"></div>
@@ -54,13 +77,12 @@
   <script>
     'use strict';
 
-    // Same values as in index.html (Supabase > Project Settings > API)
     const SUPABASE_URL = 'https://omyffnveurcipthopbsl.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9teWZmbnZldXJjaXB0aG9wYnNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzk2NjYsImV4cCI6MjExMTk1NTY2Nn0.qWgK9P-3tbfI8j95sCsqpSbad9aoFGbWSZ49daWnvhs';
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const $ = id => document.getElementById(id);
-    let settings = { telebirr_phone: '', telebirr_owner: '' };
+    let settings = { telebirr_phone: '', telebirr_owner: '', free_credits: 3 };
 
     function el(tag, cls, text) {
       const e = document.createElement(tag);
@@ -69,9 +91,18 @@
       return e;
     }
 
+    // Visible result message (not an alert, so it cannot be missed)
+    function status(msg, ok = true) {
+      const s = $('status');
+      s.textContent = msg;
+      s.className = 'sticky top-0 z-10 p-3 text-sm font-bold ' +
+        (ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     async function call(fn, args) {
       const { error } = await sb.rpc(fn, args);
-      if (error) { alert(error.message); return false; }
+      if (error) { status('✖ ' + error.message, false); return false; }
       return true;
     }
 
@@ -101,51 +132,81 @@
       $('loginBox').classList.toggle('hidden', admin);
       $('dash').classList.toggle('hidden', !admin);
       $('logoutBtn').classList.toggle('hidden', !admin);
-      if (admin) await render();
+      if (admin) { await loadSettings(); await renderPlans(); await renderTransactions(); }
     }
 
-    // ---- Dashboard ----
-    async function render() {
-      const { data } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+    // ---- Telebirr + free package ----
+    async function loadSettings() {
+      const { data, error } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+      if (error) { status('✖ ' + error.message, false); return; }
       if (data) settings = data;
       $('setPhone').value = settings.telebirr_phone;
       $('setOwner').value = settings.telebirr_owner;
-      $('setFree').value = settings.free_credits ?? 3;
-      await renderPlans();
-      await renderTransactions();
+      $('setFree').value = settings.free_credits;
     }
 
-    $('saveSettingsBtn').onclick = async () => {
-      if (await call('admin_save_settings', { p_phone: $('setPhone').value.trim(), p_owner: $('setOwner').value.trim(), p_free: Number($('setFree').value) })) alert('✔');
+    async function saveSettings(label) {
+      const phone = $('setPhone').value.trim(), owner = $('setOwner').value.trim();
+      const free = Number($('setFree').value);
+      if (!Number.isInteger(free) || free < 0) return status('✖ Package bilisaa lakkoofsa 0 ykn isaa ol galchi.', false);
+      if (!(await call('admin_save_settings', { p_phone: phone, p_owner: owner, p_free: free }))) return;
+      await loadSettings(); // read back from the server to prove it was saved
+      const saved = settings.telebirr_phone === phone && settings.telebirr_owner === owner && settings.free_credits === free;
+      status(saved ? '✔ ' + label + ' olkaa’ameera.' : '✖ Olkaa’amuu hin dandeenye. fix2.sql Run godhee?', saved);
+    }
+    $('saveTelebirrBtn').onclick = () => saveSettings('Telebirr');
+    $('saveFreeBtn').onclick = () => saveSettings('Package bilisaa');
+
+    // ---- Packages ----
+    async function savePlan(p) {
+      const name = p.name.trim();
+      if (!name) return status('✖ Maqaa galchi.', false);
+      if (!Number.isInteger(p.credits) || p.credits < 1) return status('✖ Hamma (package) 1 ykn isaa ol ta’uu qaba.', false);
+      if (!Number.isInteger(p.price) || p.price < 0) return status('✖ Gatii (ETB) sirrii galchi.', false);
+      if (!(await call('admin_save_plan', { p_id: p.id, p_name: name, p_credits: p.credits, p_price: p.price, p_active: p.active }))) return false;
+      await renderPlans();
+      status('✔ Package olkaa’ameera: ' + name);
+      return true;
+    }
+
+    $('addPlanBtn').onclick = async () => {
+      const ok = await savePlan({
+        id: null, name: $('newName').value, credits: Number($('newCredits').value),
+        price: Number($('newPrice').value), active: true
+      });
+      if (ok) { $('newName').value = ''; $('newCredits').value = ''; $('newPrice').value = ''; }
     };
 
-        async function renderPlans() {
-      const { data } = await sb.from('plans').select('*').order('sort');
+    async function renderPlans() {
+      const { data, error } = await sb.from('plans').select('*').order('sort').order('id');
       const box = $('planList');
       box.innerHTML = '';
-      (data || []).concat([{ id: null, name: '', credits: 10, price_etb: 50, active: true }]).forEach(pl => {
-        const row = el('div', 'grid grid-cols-5 gap-1 items-center text-xs');
-        const field = (v, type) => {
-          const i = el('input', 'border rounded p-1 w-full');
-          i.type = type; i.value = v;
-          return i;
+      if (error) { status('✖ ' + error.message, false); return; }
+      if (!data.length) box.appendChild(el('p', 'text-sm text-slate-500', 'Package hin jiru. Gadi aanee dabali.'));
+      data.forEach(pl => {
+        const card = el('div', 'border rounded-xl p-3 space-y-2 ' + (pl.active ? 'bg-slate-50' : 'bg-slate-200 opacity-70'));
+        const name = el('input', 'w-full border rounded-lg p-2 text-sm'); name.value = pl.name;
+        const grid = el('div', 'grid grid-cols-3 gap-2 items-end');
+        const mk = (label, value) => {
+          const w = el('div'); w.appendChild(el('label', 'block text-xs text-slate-600', label));
+          const i = el('input', 'w-full border rounded-lg p-2 text-sm'); i.type = 'number'; i.value = value;
+          w.appendChild(i); return [w, i];
         };
-        const name = field(pl.name, 'text'), cr = field(pl.credits, 'number'), pr = field(pl.price_etb, 'number');
-        const act = el('input');
-        act.type = 'checkbox'; act.checked = pl.active;
-        const save = el('button', 'bg-indigo-700 text-white rounded p-1', pl.id ? '💾' : '➕');
+        const [w1, cr] = mk('Hamma', pl.credits);
+        const [w2, pr] = mk('ETB', pl.price_etb);
+        const w3 = el('label', 'flex items-center gap-2 text-sm p-2');
+        const act = el('input'); act.type = 'checkbox'; act.checked = pl.active;
+        w3.append(act, document.createTextNode(' Mul’isi'));
+        grid.append(w1, w2, w3);
+        const save = el('button', 'bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold', '💾 Olkaa’i');
         save.type = 'button';
-        save.onclick = async () => {
-          if (await call('admin_save_plan', {
-            p_id: pl.id, p_name: name.value.trim(), p_credits: Number(cr.value),
-            p_price: Number(pr.value), p_active: act.checked
-          })) renderPlans();
-        };
-        row.append(name, cr, pr, act, save);
-        box.appendChild(row);
+        save.onclick = () => savePlan({ id: pl.id, name: name.value, credits: Number(cr.value), price: Number(pr.value), active: act.checked });
+        card.append(name, grid, save);
+        box.appendChild(card);
       });
     }
 
+    // ---- Payments ----
     async function renderTransactions() {
       const { data, error } = await sb.rpc('admin_transactions');
       const list = data || [];
@@ -159,13 +220,10 @@
       list.forEach(t => {
         const card = el('div', 'border rounded-xl p-4 bg-slate-50 space-y-2');
         const head = el('div');
-        head.append(
-          el('strong', '', t.tx_ref),
-          el('span', 'text-xs ml-2 font-semibold', t.status)
-        );
+        head.append(el('strong', '', t.tx_ref), el('span', 'text-xs ml-2 font-semibold', t.status));
         const granted = t.credits_granted != null ? ` → ${t.credits_granted}` : '';
         head.append(el('p', 'text-xs text-slate-600 mt-1',
-          `${t.email} • ${t.credits_requested}${granted} Package • ${t.price_etb} ETB • ${new Date(t.created_at).toLocaleString()}`));
+          `${t.credits_requested}${granted} Package • ${t.price_etb} ETB • ${new Date(t.created_at).toLocaleString()}`));
         card.appendChild(head);
         if (t.status === 'pending') {
           const row = el('div', 'flex gap-2');
@@ -174,11 +232,11 @@
           ok.onclick = async () => {
             const n = prompt('Package hanga kennamu:', t.credits_requested);
             if (n === null) return;
-            if (await call('approve_tx', { p_id: t.id, p_credits: Number(n) })) renderTransactions();
+            if (await call('approve_tx', { p_id: t.id, p_credits: Number(n) })) { status('✔ Mirkanaa’eera.'); renderTransactions(); }
           };
           const no = el('button', 'bg-rose-600 text-white px-3 py-2 rounded-lg text-xs font-bold', '❌ Didi');
           no.type = 'button';
-          no.onclick = async () => { if (await call('reject_tx', { p_id: t.id })) renderTransactions(); };
+          no.onclick = async () => { if (await call('reject_tx', { p_id: t.id })) { status('✔ Didameera.'); renderTransactions(); } };
           row.append(ok, no);
           card.appendChild(row);
         }
