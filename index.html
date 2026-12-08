@@ -502,8 +502,102 @@
     }
 
     async function recognize(worker, image) {
-      const result = await worker.recognize(image);
-      return result.data.text.trim();
+      const result = await worker.recognize(image, {}, { text: true, blocks: true });
+      const paras = paragraphsFromTesseract(result.data);
+      return paras.length ? styleParas(paras) : result.data.text.trim();
+    }
+
+    // ---- Layout detection: keeps the original look (size, alignment, indent, line breaks) in Word ----
+    const styleMap = new Map();
+    const styleKey = t => t.replace(/\s+/g, ' ').trim();
+
+    // paras: [{ lines: [{ text, x0, x1, h }], bold }]  ->  text (paragraphs separated by a blank line)
+    function styleParas(paras) {
+      paras = paras.filter(p => p.lines.length);
+      if (!paras.length) return '';
+      const px0 = p => Math.min(...p.lines.map(l => l.x0));
+      const px1 = p => Math.max(...p.lines.map(l => l.x1));
+      const minX = Math.min(...paras.map(px0)), maxX = Math.max(...paras.map(px1));
+      const W = Math.max(1, maxX - minX);
+      const hs = paras.flatMap(p => p.lines.map(l => l.h)).sort((a, b) => a - b);
+      const med = hs[Math.floor(hs.length / 2)] || 1;
+      return paras.map(p => {
+        const x0 = px0(p), x1 = px1(p);
+        const left = (x0 - minX) / W, right = (maxX - x1) / W;
+        const h = p.lines.reduce((s, l) => s + l.h, 0) / p.lines.length;
+        let size = Math.max(8, Math.min(40, Math.round(12 * h / med)));
+        if (size >= 11 && size <= 13) size = 12;
+        const rest = p.lines.slice(0, -1);
+        // A paragraph reflows only if its lines run to the right edge of the page text; short lines (lists, addresses) keep their breaks
+        const flow = rest.length > 0 && rest.every(l => (maxX - l.x1) / W < 0.06);
+        const tight = flow && rest.every(l => (maxX - l.x1) / W < 0.015);
+        let align = 'left';
+        if (Math.abs(left - right) < 0.06 && left > 0.08) align = 'center';
+        else if (right < 0.03 && left > 0.25) align = 'right';
+        else if (tight) align = 'justify';
+        const st = { size, align, bold: !!p.bold };
+        if (align === 'left' || align === 'justify') {
+          if (left > 0.03) st.left = Math.round(left * 9000);
+          if (p.lines.length > 1) {
+            const rem = Math.min(...p.lines.slice(1).map(l => l.x0));
+            const first = (p.lines[0].x0 - rem) / W;
+            if (first > 0.02) st.first = Math.round(first * 9000);
+          }
+        }
+        const texts = p.lines.map(l => l.text.trim());
+        const text = flow ? texts.join(' ') : texts.join('\n');
+        styleMap.set(styleKey(text), st);
+        return text;
+      }).join('\n\n');
+    }
+
+    function paragraphsFromTesseract(data) {
+      const out = [];
+      (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => {
+        const lines = (p.lines || []).filter(l => l.text && l.text.trim() && l.bbox).map(l => ({
+          text: l.text, x0: l.bbox.x0, x1: l.bbox.x1, h: Math.max(1, l.bbox.y1 - l.bbox.y0)
+        }));
+        const ws = (p.lines || []).flatMap(l => l.words || []);
+        if (lines.length) out.push({ lines, bold: ws.length > 0 && ws.filter(w => w.is_bold).length > ws.length / 2 });
+      }));
+      return out;
+    }
+
+    // PDF page with a real text layer: rebuild lines and paragraphs from text positions
+    function textLayerText(content) {
+      const raw = content.items
+        .filter(i => typeof i.str === 'string' && i.str.trim() && i.transform)
+        .map(i => ({ s: i.str, x: i.transform[4], y: -i.transform[5], w: i.width || 0,
+                     h: Math.abs(i.height) || Math.abs(i.transform[3]) || 10 }));
+      if (!raw.length) return '';
+      raw.sort((a, b) => a.y - b.y || a.x - b.x);
+      const lines = [];
+      raw.forEach(it => {
+        const last = lines[lines.length - 1];
+        if (last && Math.abs(last.y - it.y) < Math.max(last.h, it.h) * 0.5) {
+          last.items.push(it);
+          last.h = Math.max(last.h, it.h);
+        } else lines.push({ y: it.y, h: it.h, items: [it] });
+      });
+      const paras = [];
+      let cur = null, prev = null;
+      lines.forEach(l => {
+        l.items.sort((a, b) => a.x - b.x);
+        let text = '';
+        l.items.forEach((it, i) => {
+          const gap = i ? it.x - (l.items[i - 1].x + l.items[i - 1].w) : 0;
+          text += (i && gap > it.h * 0.15 ? ' ' : '') + it.s;
+        });
+        const last = l.items[l.items.length - 1];
+        const ln = { text, x0: l.items[0].x, x1: last.x + last.w, h: l.h, y: l.y };
+        if (!cur || Math.abs(ln.h - prev.h) > prev.h * 0.25 || ln.y - prev.y > prev.h * 1.8) {
+          cur = { lines: [] };
+          paras.push(cur);
+        }
+        cur.lines.push(ln);
+        prev = ln;
+      });
+      return styleParas(paras);
     }
 
     // Images kept for Word export. The text holds a marker line like [[Suuraa 1]]
@@ -568,7 +662,7 @@
         }
         if (!(await useCredit())) return;
         const tag = $('embedImages').checked ? addImage(sourceCanvas) + '\n' : '';
-        appendOutput(tag + text);
+        appendOutput((tag ? tag + '\n' : '') + text);
       } catch (error) {
         console.error(error);
         alert(lang().readError + '\n' + error.message);
@@ -616,11 +710,7 @@
 
           const page = await pdf.getPage(n);
           const content = await page.getTextContent();
-          let pageText = content.items
-            .filter(item => typeof item.str === 'string')
-            .map(item => item.str)
-            .join(' ')
-            .trim();
+          let pageText = textLayerText(content);
 
           // Pages with a real text layer are free; only OCR pages cost 1 credit
           let rendered = false;
@@ -652,7 +742,7 @@
             }
             tag = addImage(captureCanvas) + '\n';
           }
-          allPages.push(`--- Page ${n} ---\n${tag}${pageText || '[No text found]'}`);
+          allPages.push(`--- Page ${n} ---\n\n${tag ? tag + '\n' : ''}${pageText || '[No text found]'}`);
         }
 
         appendOutput(allPages.join('\n\n'));
@@ -672,7 +762,7 @@
     $('pdfInput').onchange = e => processPDF(e.target.files[0]);
 
     $('clearBtn').onclick = () => {
-      if (confirm('Barreeffama hunda haquu barbaaddaa?')) { outputText.value = ''; images = []; }
+      if (confirm('Barreeffama hunda haquu barbaaddaa?')) { outputText.value = ''; images = []; styleMap.clear(); }
     };
 
     $('copyBtn').onclick = async () => {
@@ -724,25 +814,44 @@
         // Nyala renders Ethiopic (Amharic) script correctly in Word
         const hasEthiopic = /[\u1200-\u137F]/.test(text);
         const font = hasEthiopic ? 'Nyala' : 'Arial';
-        const { ImageRun } = window.docx;
-        const paragraphs = text.split('\n').map(line => {
-          const m = line.trim().match(/^\[\[Suuraa (\d+)\]\]$/);
-          if (m) {
-            const img = images[Number(m[1]) - 1];
-            if (!img) return new Paragraph({});
-            const k = Math.min(1, 600 / img.w);
-            return new Paragraph({
-              children: [new ImageRun({
-                data: dataUrlToBytes(img.data),
-                transformation: { width: Math.round(img.w * k), height: Math.round(img.h * k) }
-              })],
-              spacing: { after: 120 }
-            });
-          }
-          return new Paragraph({
-            children: [new TextRun({ text: line, font, size: 24 })],
-            spacing: { after: 120 }
+        const { ImageRun, AlignmentType } = window.docx;
+        const alignMap = {
+          left: AlignmentType.LEFT, center: AlignmentType.CENTER,
+          right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED
+        };
+        const paragraphs = [];
+        text.split(/\n\s*\n/).forEach(block => {
+          let buf = [];
+          const flush = () => {
+            if (!buf.length) return;
+            const st = styleMap.get(styleKey(buf.join(' '))) || {};
+            paragraphs.push(new Paragraph({
+              alignment: alignMap[st.align] || AlignmentType.LEFT,
+              indent: { left: st.left || 0, firstLine: st.first || 0 },
+              spacing: { after: 120, line: 276 },
+              children: buf.map((line, i) => new TextRun({
+                text: line, break: i ? 1 : 0, font, size: (st.size || 12) * 2, bold: !!st.bold
+              }))
+            }));
+            buf = [];
+          };
+          block.split('\n').forEach(line => {
+            const m = line.trim().match(/^\[\[Suuraa (\d+)\]\]$/);
+            if (m) {
+              flush();
+              const img = images[Number(m[1]) - 1];
+              if (!img) return;
+              const k = Math.min(1, 600 / img.w);
+              paragraphs.push(new Paragraph({
+                children: [new ImageRun({
+                  data: dataUrlToBytes(img.data),
+                  transformation: { width: Math.round(img.w * k), height: Math.round(img.h * k) }
+                })],
+                spacing: { after: 120 }
+              }));
+            } else if (line.trim()) buf.push(line);
           });
+          flush();
         });
         const doc = new Document({ sections: [{ properties: {}, children: paragraphs }] });
         downloadBlob(await Packer.toBlob(doc), getFileName('.docx'));
