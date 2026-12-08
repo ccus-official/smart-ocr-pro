@@ -604,7 +604,7 @@
     // where each image goes; move or delete the marker to move or drop the image.
     let images = [];
     function addImage(canvas) {
-      const k = Math.min(1, 1400 / canvas.width);
+      const k = Math.min(1, 1100 / canvas.width);
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(canvas.width * k));
       c.height = Math.max(1, Math.round(canvas.height * k));
@@ -612,7 +612,7 @@
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(canvas, 0, 0, c.width, c.height);
-      images.push({ data: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height });
+      images.push({ data: c.toDataURL('image/png'), w: c.width, h: c.height }); // PNG: opens correctly in every Word viewer
       return `[[Suuraa ${images.length}]]`;
     }
     const dataUrlToBytes = d => Uint8Array.from(atob(d.split(',')[1]), ch => ch.charCodeAt(0));
@@ -819,6 +819,7 @@
           left: AlignmentType.LEFT, center: AlignmentType.CENTER,
           right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED
         };
+        let embedded = 0;
         const paragraphs = [];
         text.split(/\n\s*\n/).forEach(block => {
           let buf = [];
@@ -841,9 +842,11 @@
               flush();
               const img = images[Number(m[1]) - 1];
               if (!img) return;
+              embedded++;
               const k = Math.min(1, 600 / img.w);
               paragraphs.push(new Paragraph({
                 children: [new ImageRun({
+                  type: 'png',
                   data: dataUrlToBytes(img.data),
                   transformation: { width: Math.round(img.w * k), height: Math.round(img.h * k) }
                 })],
@@ -855,6 +858,7 @@
         });
         const doc = new Document({ sections: [{ properties: {}, children: paragraphs }] });
         downloadBlob(await Packer.toBlob(doc), getFileName('.docx'));
+        if (images.length && !embedded) alert('Suuraan Word keessa hin galfamne. Sarara [[Suuraa 1]] barreeffama keessa jiraachuu isaa mirkaneessi.');
       } catch (error) {
         console.error(error);
         alert('Word file uumuu hin dandeenye: ' + error.message);
